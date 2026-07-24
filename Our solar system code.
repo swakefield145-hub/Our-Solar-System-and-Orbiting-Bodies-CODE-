@@ -1,0 +1,180 @@
+import turtle
+import math
+
+# ------------------------
+# SCREEN SETUP
+# ------------------------
+screen = turtle.Screen()
+screen.bgcolor("black")
+screen.title("Solar System Simulator")
+screen.tracer(0)
+
+pen = turtle.Turtle()
+pen.hideturtle()
+pen.speed(0)
+
+# ------------------------
+# PLANET DATA
+# name, distance, size, speed, color, moons
+# ------------------------
+planets = [
+    ("Mercury", 40, 4, 0.04, "gray", []),
+    ("Venus", 70, 6, 0.03, "orange", []),
+    ("Earth", 100, 6, 0.02, "blue", [
+        ("Moon", 12, 2, 0.08, "white")
+    ]),
+    ("Mars", 140, 5, 0.018, "red", [
+        ("Phobos", 10, 1.5, 0.1, "lightgray"),
+        ("Deimos", 16, 1.5, 0.07, "gray")
+    ]),
+    ("Jupiter", 200, 10, 0.01, "orange", [
+        ("Io", 14, 2, 0.12, "yellow"),
+        ("Europa", 18, 2, 0.09, "lightblue"),
+        ("Ganymede", 22, 3, 0.07, "gray"),
+        ("Callisto", 26, 3, 0.05, "darkgray"),
+    ]),
+    ("Saturn", 260, 9, 0.008, "gold", [
+        ("Titan", 20, 3, 0.06, "orange"),
+        ("Enceladus", 14, 2, 0.1, "white"),
+    ]),
+]
+
+planet_angles = [0] * len(planets)
+moon_angles = [[0]*len(p[5]) for p in planets]
+
+# ------------------------
+# CAMERA
+# ------------------------
+camera_x = 0
+camera_y = 0
+zoom = 1.0
+
+target_x = 0
+target_y = 0
+target_zoom = 1.0
+
+focus_index = -1  # -1 = Sun
+
+# ------------------------
+# CONTROLS
+# ------------------------
+def focus_sun():
+    global focus_index, target_zoom
+    focus_index = -1
+    target_zoom = 1.0
+
+def focus_earth():
+    global focus_index, target_zoom
+    focus_index = 2
+    target_zoom = 3.0
+
+def focus_mars():
+    global focus_index, target_zoom
+    focus_index = 3
+    target_zoom = 3.5
+
+def focus_jupiter():
+    global focus_index, target_zoom
+    focus_index = 4
+    target_zoom = 4.0
+
+def focus_saturn():
+    global focus_index, target_zoom
+    focus_index = 5
+    target_zoom = 4.5
+
+screen.listen()
+screen.onkey(focus_sun, "a")
+screen.onkey(focus_earth, "e")
+screen.onkey(focus_mars, "m")
+screen.onkey(focus_jupiter, "j")
+screen.onkey(focus_saturn, "s")
+
+# ------------------------
+# DRAW LOOP
+# ------------------------
+def draw():
+    global camera_x, camera_y, zoom, target_x, target_y
+
+    pen.clear()
+
+    # --- Find target ---
+    if focus_index == -1:
+        target_x, target_y = 0, 0
+    else:
+        dist = planets[focus_index][1]
+        angle = planet_angles[focus_index]
+        target_x = dist * math.cos(angle)
+        target_y = dist * math.sin(angle)
+
+    # --- Smooth movement ---
+    camera_x += (target_x - camera_x) * 0.05
+    camera_y += (target_y - camera_y) * 0.05
+    zoom += (target_zoom - zoom) * 0.05
+
+    # --- Draw Sun ---
+    sx = (-camera_x) * zoom
+    sy = (-camera_y) * zoom
+    pen.goto(sx, sy)
+    pen.dot(20 * zoom, "yellow")
+    pen.write("Sun", align="center", font=("Arial", 8, "normal"))
+
+    # --- Planets ---
+    for i, planet in enumerate(planets):
+        name, dist, size, speed, color, moons = planet
+
+        planet_angles[i] += speed
+
+        px = dist * math.cos(planet_angles[i])
+        py = dist * math.sin(planet_angles[i])
+
+        draw_x = (px - camera_x) * zoom
+        draw_y = (py - camera_y) * zoom
+
+        # Orbit
+        pen.goto((-camera_x) * zoom, (-dist - camera_y) * zoom)
+        pen.pencolor("darkgray")
+        pen.circle(dist * zoom)
+
+        # Planet
+        pen.goto(draw_x, draw_y)
+        pen.dot(size * 2 * zoom, color)
+        pen.write(name, align="center", font=("Arial", max(8, int(8*zoom)), "normal"))
+
+        # --- Saturn rings ---
+        if name == "Saturn":
+            pen.pencolor("lightyellow")
+            for r in range(12, 18):
+                pen.goto(draw_x, (py - r - camera_y) * zoom)
+                pen.circle(r * zoom)
+
+        # --- Moons ---
+        for j, moon in enumerate(moons):
+            m_name, m_dist, m_size, m_speed, m_color = moon
+
+            moon_angles[i][j] += m_speed
+
+            mx = px + m_dist * math.cos(moon_angles[i][j])
+            my = py + m_dist * math.sin(moon_angles[i][j])
+
+            draw_mx = (mx - camera_x) * zoom
+            draw_my = (my - camera_y) * zoom
+
+            # Orbit
+            pen.goto(draw_x, (py - m_dist - camera_y) * zoom)
+            pen.pencolor("gray")
+            pen.circle(m_dist * zoom)
+
+            # Moon
+            pen.goto(draw_mx, draw_my)
+            pen.dot(m_size * 2 * zoom, m_color)
+            pen.write(m_name, align="center", font=("Arial", max(6, int(6*zoom)), "normal"))
+
+    screen.update()
+    screen.ontimer(draw, 30)
+
+# ------------------------
+# START
+# ------------------------
+draw()
+screen.mainloop()
